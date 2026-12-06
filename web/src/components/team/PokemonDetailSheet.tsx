@@ -1,5 +1,5 @@
 import { useCallback, useMemo, type CSSProperties } from "react";
-import { ClipboardCopy } from "lucide-react";
+import { ArrowLeftRight, BookmarkPlus, ClipboardCopy } from "lucide-react";
 import { ResponsiveSheet } from "@/components/app/ResponsiveSheet";
 import { TypeBadge, TypeBadges } from "@/components/app/TypeBadge";
 import { PokemonHolo } from "@/components/home/PokemonHolo";
@@ -22,6 +22,8 @@ interface PokemonDetailSheetProps {
   onCopy: (pokemon: RosterPokemon) => void;
   onSwap: (pokemon: RosterPokemon) => void;
   onRemove: (pokemon: RosterPokemon) => void;
+  onSavePreset?: (pokemon: RosterPokemon) => void;
+  savingPreset?: boolean;
 }
 
 const STAT_KEYS: [string, string][] = [
@@ -57,6 +59,8 @@ export function PokemonDetailSheet({
   onCopy,
   onSwap,
   onRemove,
+  onSavePreset,
+  savingPreset = false,
 }: PokemonDetailSheetProps) {
   const wide = useMediaQuery("(min-width: 768px)");
   const details = useDexDetails();
@@ -154,26 +158,62 @@ export function PokemonDetailSheet({
             </p>
 
             {!closed ? (
-              <MonActions
-                name={pokemon.name}
-                onEdit={() => {
-                  onClose();
-                  onEdit(pokemon);
-                }}
-                onCopy={() => onCopy(pokemon)}
-                onSwap={() => {
-                  onClose();
-                  onSwap(pokemon);
-                }}
-                onRemove={() => {
-                  onClose();
-                  onRemove(pokemon);
-                }}
-              />
+              <div className="flex flex-col gap-2">
+                <MonActions
+                  name={pokemon.name}
+                  onEdit={() => {
+                    onClose();
+                    onEdit(pokemon);
+                  }}
+                  onCopy={() => onCopy(pokemon)}
+                  onSwap={() => {
+                    onClose();
+                    onSwap(pokemon);
+                  }}
+                  onRemove={() => {
+                    onClose();
+                    onRemove(pokemon);
+                  }}
+                />
+                {onSavePreset && (
+                  <Button
+                    variant="outline"
+                    size="lg"
+                    className="w-full"
+                    disabled={savingPreset}
+                    onClick={() => onSavePreset(pokemon)}
+                  >
+                    <BookmarkPlus /> Guardar como preset
+                  </Button>
+                )}
+              </div>
             ) : (
-              <Button variant="secondary" size="lg" className="w-full" onClick={() => onCopy(pokemon)}>
-                <ClipboardCopy /> Copiar set
-              </Button>
+              <div className="flex flex-col gap-2">
+                <div className="flex flex-wrap gap-2">
+                  {onSavePreset && (
+                    <Button
+                      variant="secondary"
+                      size="lg"
+                      className="flex-1"
+                      disabled={savingPreset}
+                      onClick={() => onSavePreset(pokemon)}
+                    >
+                      <BookmarkPlus /> Guardar como preset
+                    </Button>
+                  )}
+                  <Button variant="secondary" size="lg" className="flex-1" onClick={() => onCopy(pokemon)}>
+                    <ClipboardCopy /> Copiar set
+                  </Button>
+                </div>
+                <div className="flex flex-col gap-1">
+                  <Button variant="secondary" size="lg" className="w-full" disabled aria-describedby="swap-closed-reason">
+                    <ArrowLeftRight /> Cambiar por otro
+                  </Button>
+                  <p id="swap-closed-reason" className="text-center text-caption text-muted-foreground">
+                    El registro está cerrado
+                  </p>
+                </div>
+              </div>
             )}
           </div>
         </div>

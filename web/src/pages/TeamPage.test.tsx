@@ -20,6 +20,10 @@ vi.mock("@/lib/queries", () => ({
   useRegisterTeam: () => ({ mutateAsync: vi.fn() }),
   useAddPokemon: () => ({}), useEditSet: () => ({}), useRemovePokemon: () => ({}),
   useSwapPokemon: () => ({}), useRotationHistory: () => ({ isPending: true }),
+  usePresets: () => ({ isPending: false, data: [] }),
+  useCreatePreset: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useUpdatePreset: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useDeletePreset: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
 // Se comprueba solo qué clave de borrador recibe el builder.
 vi.mock("@/components/builder/TeamBuilder", () => ({
@@ -73,7 +77,7 @@ describe("TeamPage: registro y borrador", () => {
     renderPage();
     expect(screen.getByTestId("builder")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("radio", { name: "Laboratorio" }));
-    expect(screen.getByText("Pronto: presets y bocetos de lineup")).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Presets" })).toBeInTheDocument();
     expect(screen.getByTestId("location-search")).toHaveTextContent("?tab=lab");
   });
 });

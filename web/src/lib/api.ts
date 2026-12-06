@@ -666,6 +666,29 @@ export const updatePreset = (presetId: number, payload: PresetPayload) =>
 export const deletePreset = (presetId: number) =>
   request<void>(`/api/teams/me/presets/${presetId}`, { method: "DELETE", auth: true, fallback: "Error al borrar el preset" });
 
+// ── Laboratorio de equipos: bocetos (requiere sesión) ─────────────────────────
+
+export interface Draft {
+  draft_id:   number;
+  name:       string;
+  team:       LabSet[];
+  created_at: string | null;
+  updated_at: string | null;
+}
+
+export interface DraftPayload {
+  name: string;
+  team: LabSet[];
+}
+
+export const getDrafts = () => request<Draft[]>("/api/teams/me/drafts", { auth: true });
+export const createDraft = (payload: DraftPayload) =>
+  request<Draft>("/api/teams/me/drafts", { method: "POST", body: payload, auth: true, fallback: "Error al crear el boceto" });
+export const updateDraft = (draftId: number, payload: DraftPayload) =>
+  request<Draft>(`/api/teams/me/drafts/${draftId}`, { method: "PUT", body: payload, auth: true, fallback: "Error al guardar el boceto" });
+export const deleteDraft = (draftId: number) =>
+  request<void>(`/api/teams/me/drafts/${draftId}`, { method: "DELETE", auth: true, fallback: "Error al borrar el boceto" });
+
 // ── Blog (público) ────────────────────────────────────────────────────────────
 
 export const getBlogPosts = () => request<BlogPostSummary[]>("/api/blog");

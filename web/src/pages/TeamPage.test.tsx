@@ -24,6 +24,10 @@ vi.mock("@/lib/queries", () => ({
   useCreatePreset: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useUpdatePreset: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useDeletePreset: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useDrafts: () => ({ isPending: false, data: [] }),
+  useCreateDraft: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useUpdateDraft: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useDeleteDraft: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
 // Se comprueba solo qué clave de borrador recibe el builder.
 vi.mock("@/components/builder/TeamBuilder", () => ({

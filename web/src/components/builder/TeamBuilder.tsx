@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Bookmark, X } from "lucide-react";
+import { Bookmark, Layers, X } from "lucide-react";
+import { PokemonArtwork } from "@/components/app/PokemonArtwork";
+import { EmptyState } from "@/components/app/States";
 import { SlotBoard, type Slot } from "@/components/team/SlotBoard";
 import { PresetPickerList } from "@/components/team/PresetPickerList";
 import { cloneLabSet } from "@/components/team/presetValidation";
@@ -10,7 +12,11 @@ import { PasteIO, type ImportMode } from "@/components/builder/PasteIO";
 import { ResponsiveSheet } from "@/components/app/ResponsiveSheet";
 import { SetEditor } from "@/components/builder/SetEditor";
 import { SpeciesPicker } from "@/components/builder/SpeciesPicker";
-import type { Preset } from "@/lib/api";
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
+  AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import type { Draft, Preset } from "@/lib/api";
 import { saveBlockerItems, type BlockerTarget } from "@/lib/dex/blockers";
 import { ruleStatus } from "@/lib/dex/ruleStatus";
 import { slotStatus } from "@/lib/dex/slotStatus";
@@ -51,6 +57,8 @@ interface Props {
   inline?: boolean;
   /** Presets del jugador para poder agregar un pokémon copiando su set. */
   presets?: Preset[];
+  /** Bocetos del jugador para cargar como punto de partida en el registro. */
+  drafts?: Draft[];
 }
 
 const DRAFT_DEBOUNCE_MS = 500;
@@ -69,7 +77,7 @@ function withUid(mon: BuilderMon): TeamItem {
  * de acción (guardar, importar/copiar). `onSave` decide qué hace el llamador con el pool final
  * (registrar, agregar, reemplazar): TeamBuilder no conoce la API.
  */
-export function TeamBuilder({ dex, initial, context = NO_CONTEXT, season, banned, maxSize, onSave, saveLabel = "Guardar", draftKey, onDirtyChange, inline, presets }: Props) {
+export function TeamBuilder({ dex, initial, context = NO_CONTEXT, season, banned, maxSize, onSave, saveLabel = "Guardar", draftKey, onDirtyChange, inline, presets, drafts }: Props) {
   // Cada pokémon lleva un uid estable para que React no mezcle tarjetas al quitar o reordenar.
   // El borrador solo se restaura en un registro nuevo (`initial` vacío).
   const [restored] = useState(() => (draftKey && initial.length === 0 ? loadDraft(draftKey) : null));
@@ -104,6 +112,8 @@ export function TeamBuilder({ dex, initial, context = NO_CONTEXT, season, banned
   const [editorOpen, setEditorOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const [presetOpen, setPresetOpen] = useState(false);
+  const [draftOpen, setDraftOpen] = useState(false);
+  const [pendingDraft, setPendingDraft] = useState<Draft | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -262,6 +272,26 @@ export function TeamBuilder({ dex, initial, context = NO_CONTEXT, season, banned
     setPresetOpen(false);
   }
 
+  function applyDraft(draft: Draft) {
+    const copied = draft.team.slice(0, maxSize).map((s) => {
+      const sp = speciesById(dex, s.species);
+      return cloneLabSet(s, sp?.name ?? s.species);
+    });
+    setItems(copied.map(withUid));
+    setSelected(0);
+    setPendingDraft(null);
+    setDraftOpen(false);
+  }
+
+  function requestLoadDraft(draft: Draft) {
+    if (draft.team.length === 0 || draft.team.length > maxSize) return;
+    if (team.length > 0) {
+      setPendingDraft(draft);
+      return;
+    }
+    applyDraft(draft);
+  }
+
   /** Lleva a la causa de un bloqueo: el slot (y su editor) o el buscador filtrado por la regla. */
   function jumpTo(target: BlockerTarget) {
     if (target.slot !== undefined) {
@@ -319,17 +349,29 @@ export function TeamBuilder({ dex, initial, context = NO_CONTEXT, season, banned
             onMove={moveSlot}
           />
 
-          {presets !== undefined && (
-            <div>
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                disabled={team.length >= maxSize}
-                onClick={() => setPresetOpen(true)}
-              >
-                <Bookmark /> Agregar desde preset
-              </Button>
+          {(presets !== undefined || drafts !== undefined) && (
+            <div className="flex flex-wrap gap-2">
+              {presets !== undefined && (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  disabled={team.length >= maxSize}
+                  onClick={() => setPresetOpen(true)}
+                >
+                  <Bookmark /> Agregar desde preset
+                </Button>
+              )}
+              {drafts !== undefined && (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => setDraftOpen(true)}
+                >
+                  <Layers /> Cargar boceto
+                </Button>
+              )}
             </div>
           )}
 
@@ -384,6 +426,85 @@ export function TeamBuilder({ dex, initial, context = NO_CONTEXT, season, banned
           />
         </ResponsiveSheet>
       )}
+
+      {drafts !== undefined && (
+        <ResponsiveSheet
+          open={draftOpen}
+          onOpenChange={setDraftOpen}
+          title="Cargar boceto"
+          description="Copia sus pokémon y sets como punto de partida; podrás editarlos y completar tu pool."
+        >
+          {drafts.length === 0 ? (
+            <EmptyState
+              title="No tienes bocetos guardados"
+              description="Crea uno en la pestaña Laboratorio para usarlo como punto de partida."
+            />
+          ) : (
+            <ul className="flex flex-col gap-1.5" aria-label="Lista de bocetos">
+              {drafts.map((draft) => {
+                const isEmpty = draft.team.length === 0;
+                const overLimit = draft.team.length > maxSize;
+                const reason = isEmpty
+                  ? "Este boceto está vacío"
+                  : overLimit
+                    ? `Tiene ${draft.team.length} pokémon y el máximo es ${maxSize}`
+                    : null;
+                return (
+                  <li key={draft.draft_id}>
+                    <button
+                      type="button"
+                      disabled={!!reason}
+                      onClick={() => requestLoadDraft(draft)}
+                      className={cn(
+                        "flex w-full flex-col gap-1.5 rounded-xl px-3 py-2.5 text-left transition-colors duration-150 outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                        reason ? "cursor-not-allowed bg-secondary/30 opacity-50" : "bg-secondary/40 hover:bg-secondary",
+                      )}
+                    >
+                      <div className="flex items-baseline justify-between gap-2">
+                        <span className="truncate text-subhead font-semibold text-foreground">{draft.name}</span>
+                        <span className="font-card-mono text-caption text-muted-foreground tabular">
+                          {draft.team.length} pokémon
+                        </span>
+                      </div>
+                      {reason ? (
+                        <p className="text-caption font-medium text-warning">{reason}</p>
+                      ) : (
+                        <div className="flex flex-wrap items-center gap-1">
+                          {draft.team.map((m, i) => {
+                            const sp = speciesById(dex, m.species);
+                            return (
+                              <div key={`${m.species}-${i}`} className="grid size-8 place-items-center">
+                                <PokemonArtwork name={sp?.name ?? m.species} dexNum={sp?.num} />
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </ResponsiveSheet>
+      )}
+
+      <AlertDialog open={!!pendingDraft} onOpenChange={(open) => !open && setPendingDraft(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>¿Reemplazar tu equipo actual?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Ya tienes {team.length} pokémon en el armador. Cargar “{pendingDraft?.name}” los reemplazará por sus {pendingDraft?.team.length} pokémon.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction onClick={() => pendingDraft && applyDraft(pendingDraft)}>
+              Reemplazar
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       {!wide && (
         <ResponsiveSheet

@@ -31,6 +31,7 @@ export const keys = {
   rosterBans: ["team", "me", "banned"] as const,
   rotations: ["team", "me", "history"] as const,
   presets: ["team", "me", "presets"] as const,
+  drafts: ["team", "me", "drafts"] as const,
   blog: ["blog"] as const,
   blogPost: (slug: string) => ["blog", slug] as const,
   admin: {
@@ -190,6 +191,32 @@ export function useDeletePreset() {
   return useMutation({
     mutationFn: api.deletePreset,
     onSuccess: () => qc.invalidateQueries({ queryKey: keys.presets }),
+  });
+}
+
+export function useDrafts() {
+  const { session } = useSession();
+  return useQuery({ queryKey: keys.drafts, queryFn: api.getDrafts, enabled: !!session });
+}
+export function useCreateDraft() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: api.createDraft,
+    onSuccess: () => qc.invalidateQueries({ queryKey: keys.drafts }),
+  });
+}
+export function useUpdateDraft() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { draftId: number; payload: api.DraftPayload }) => api.updateDraft(v.draftId, v.payload),
+    onSuccess: () => qc.invalidateQueries({ queryKey: keys.drafts }),
+  });
+}
+export function useDeleteDraft() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: api.deleteDraft,
+    onSuccess: () => qc.invalidateQueries({ queryKey: keys.drafts }),
   });
 }
 /** Snapshot del dex de Showdown (bats/tools/export_dex.js): estático, se cachea indefinidamente. */

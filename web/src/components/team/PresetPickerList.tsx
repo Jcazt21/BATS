@@ -13,6 +13,8 @@ interface PresetPickerListProps {
   banned: Set<string>;
   /** Ids de especie que ya están ocupados (en pool o equipo actual) y no se pueden elegir. */
   disabledSpeciesIds?: Set<string>;
+  /** En bocetos libres se permite elegir presets con avisos de temporada (solo avisa). */
+  allowProhibited?: boolean;
   onSelect: (preset: Preset) => void;
   busy?: boolean;
   emptyTitle?: string;
@@ -28,6 +30,7 @@ export function PresetPickerList({
   dex,
   banned,
   disabledSpeciesIds,
+  allowProhibited = false,
   onSelect,
   busy = false,
   emptyTitle = "No tienes presets guardados",
@@ -57,7 +60,7 @@ export function PresetPickerList({
         const reason = inPool
           ? "Ya está en tu equipo"
           : check.seasonWarnings[0] ?? null;
-        const disabled = !!reason || busy;
+        const disabled = inPool || (!allowProhibited && !!check.seasonWarnings[0]) || busy;
         const title = preset.name || sp?.name || preset.set.species;
         const meta = [preset.set.held_item, preset.set.nature, preset.set.ability].filter(Boolean).join(" · ");
 

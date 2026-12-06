@@ -3,10 +3,12 @@ import { useSearchParams } from "react-router-dom";
 import { Bookmark, BookmarkPlus, ClipboardCopy, Loader2, Lock, Plus } from "lucide-react";
 import { PageHeader } from "@/components/app/PageHeader";
 import { Group, GroupRow } from "@/components/app/Group";
+import { PokemonArtwork } from "@/components/app/PokemonArtwork";
 import { ResponsiveSheet } from "@/components/app/ResponsiveSheet";
 import { Reveal } from "@/components/app/Reveal";
 import { SegmentedControl } from "@/components/app/SegmentedControl";
 import { EmptyState, ErrorState } from "@/components/app/States";
+import { TypeBadges } from "@/components/app/TypeBadge";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -16,6 +18,7 @@ import {
   AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { SignInCard } from "@/components/SignInCard";
+import { DraftsSection } from "@/components/team/DraftsSection";
 import { PokemonDetailSheet } from "@/components/team/PokemonDetailSheet";
 import { PresetPickerList } from "@/components/team/PresetPickerList";
 import { PresetsSection } from "@/components/team/PresetsSection";
@@ -26,7 +29,7 @@ import { TeamBento } from "@/components/team/TeamBento";
 import { TeamSummary } from "@/components/team/TeamSummary";
 import { SetEditor } from "@/components/builder/SetEditor";
 import { TeamBuilder } from "@/components/builder/TeamBuilder";
-import type { PokemonPayload, Preset, RosterPokemon } from "@/lib/api";
+import type { LabSet, PokemonPayload, Preset, RosterInfo, RosterPokemon } from "@/lib/api";
 import type { DexEssentials } from "@/lib/dex/snapshot";
 import { speciesById, toId } from "@/lib/dex/snapshot";
 import { useLearnset } from "@/lib/dex/useLearnset";
@@ -35,7 +38,7 @@ import { ApiError } from "@/lib/http";
 import { WIDE_ROW } from "@/lib/layout";
 import { teamErrorMessage } from "@/lib/dex/ruleMessages";
 import {
-  useActiveSeason, useAddPokemon, useCreatePreset, useDexEssentials, useEditSet, useMe, usePlayerBans, usePresets,
+  useActiveSeason, useAddPokemon, useCreatePreset, useDexEssentials, useDrafts, useEditSet, useMe, usePlayerBans, usePresets,
   useRegisterTeam, useRemovePokemon, useRoster, useRotationHistory, useSwapPokemon,
 } from "@/lib/queries";
 import { clearDraft, draftKey } from "@/lib/draft";
@@ -43,6 +46,7 @@ import { useSession } from "@/lib/session";
 import { toPaste } from "@/lib/showdown";
 import { useToast } from "@/lib/toast";
 import { fmtDateShort } from "@/lib/format";
+import { cn } from "@/lib/utils";
 
 type TeamTab = "official" | "lab";
 
@@ -92,7 +96,7 @@ export function TeamPage() {
   } else if (dex.isError) {
     body = <ErrorState error={dex.error} onRetry={() => dex.refetch()} />;
   } else if (tab === "lab") {
-    body = <LabView dex={dex.data!} />;
+    body = <LabView dex={dex.data!} roster={roster.isError ? undefined : roster.data} closed={closed} />;
   } else if (roster.isError) {
     const status = roster.error instanceof ApiError ? roster.error.status : 0;
     body =
@@ -132,12 +136,185 @@ export function TeamPage() {
 
 // ── Laboratorio ───────────────────────────────────────────────────────────────
 
-function LabView({ dex }: { dex: DexEssentials }) {
+function LabView({ dex, roster, closed }: { dex: DexEssentials; roster?: RosterInfo; closed: boolean }) {
+  const season = useActiveSeason();
   const bans = usePlayerBans();
+  const swap = useSwapPokemon();
+  const createPreset = useCreatePreset();
+  const { toast } = useToast();
   const banned = useMemo(() => new Set((bans.data ?? []).map((b) => b.name.toLowerCase())), [bans.data]);
+  const ruleSeason: RuleSeason = useMemo(() => ({
+    type_of_month: season.data?.type_of_month,
+    max_team_size: 6,
+    restrictions: season.data?.restrictions ?? {},
+  }), [season.data]);
+
+  const [swapIn, setSwapIn] = useState<LabSet | null>(null);
+  const [swapOut, setSwapOut] = useState<RosterPokemon | null>(null);
+  const [savedOutId, setSavedOutId] = useState<number | null>(null);
+  const [swapError, setSwapError] = useState<string | null>(null);
+
+  const swapInSpecies = swapIn ? speciesById(dex, swapIn.species) : null;
+
+  function closeSwapIn() {
+    setSwapIn(null);
+    setSwapOut(null);
+    setSavedOutId(null);
+    setSwapError(null);
+  }
+
+  async function saveOutAsPreset(pokemon: RosterPokemon) {
+    try {
+      await createPreset.mutateAsync({ name: null, set: rosterToLabSet(pokemon) });
+      setSavedOutId(pokemon.pokemon_id);
+      toast({ title: "Set guardado como preset", description: `${pokemon.name} está disponible en Laboratorio.`, tone: "success" });
+    } catch (err) {
+      toast({ title: "No se pudo guardar el preset", description: presetErrorMessage(err), tone: "error" });
+    }
+  }
+
+  async function confirmSwapIn() {
+    if (!swapIn || !swapOut) return;
+    setSwapError(null);
+    try {
+      await swap.mutateAsync({ removeId: swapOut.pokemon_id, add: toPayload(dex, cloneLabSet(swapIn)) });
+      closeSwapIn();
+      toast({ title: "Pokémon reemplazado", tone: "success" });
+    } catch (err) {
+      const msg = teamErrorMessage(err);
+      setSwapError(msg);
+      toast({ title: "No se pudo reemplazar", description: msg, tone: "error" });
+    }
+  }
+
   return (
     <div className="flex flex-col gap-8">
       <PresetsSection dex={dex} banned={banned} />
+      <DraftsSection
+        dex={dex}
+        banned={banned}
+        season={ruleSeason}
+        roster={roster}
+        closed={closed}
+        onSwapFromDraft={(mon) => {
+          setSwapOut(null);
+          setSavedOutId(null);
+          setSwapError(null);
+          setSwapIn(mon);
+        }}
+      />
+
+      {/* Atajo "Cambiar por otro" desde un boceto: el set entrante ya viene cargado */}
+      <ResponsiveSheet
+        open={!!swapIn && !!roster}
+        onOpenChange={(open) => {
+          if (!open) closeSwapIn();
+        }}
+        title={`Meter a ${swapInSpecies?.name ?? swapIn?.species ?? ""} en tu pool`}
+        description="Elige qué pokémon de tu pool sale. El set del boceto ya está cargado."
+      >
+        {swapIn && roster && (
+          <div className="flex flex-col gap-4">
+            <div className="flex items-center gap-3 rounded-2xl bg-secondary/40 p-3 ring-1 ring-border">
+              <div className="grid size-12 shrink-0 place-items-center">
+                <PokemonArtwork name={swapInSpecies?.name ?? swapIn.species} dexNum={swapInSpecies?.num} />
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="truncate text-subhead font-semibold text-foreground">
+                    {swapInSpecies?.name ?? swapIn.species}
+                  </span>
+                  <TypeBadges types={swapInSpecies ? swapInSpecies.types.join(" / ") : null} />
+                </div>
+                <p className="truncate text-caption text-muted-foreground">
+                  {[swapIn.held_item, swapIn.ability, swapIn.nature].filter(Boolean).join(" · ") || "Sin detalles"}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+              <span className="text-footnote font-medium text-foreground">¿Cuál sale de tu pool?</span>
+              <ul className="flex flex-col gap-1.5" aria-label="Pokémon de tu pool">
+                {roster.pool.map((p) => {
+                  const sp = speciesById(dex, p.name);
+                  const selected = swapOut?.pokemon_id === p.pokemon_id;
+                  return (
+                    <li key={p.pokemon_id}>
+                      <button
+                        type="button"
+                        aria-pressed={selected}
+                        onClick={() => {
+                          setSwapOut(p);
+                          setSwapError(null);
+                        }}
+                        className={cn(
+                          "flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left transition-colors duration-150 outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                          selected
+                            ? "bg-secondary ring-2 ring-primary"
+                            : "bg-secondary/40 hover:bg-secondary",
+                        )}
+                      >
+                        <div className="grid size-10 shrink-0 place-items-center">
+                          <PokemonArtwork name={p.name} dexNum={sp?.num} />
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-1.5">
+                            <span className="truncate text-subhead font-semibold text-foreground">{p.name}</span>
+                            <Badge variant={p.in_lineup ? "default" : "secondary"}>
+                              {p.in_lineup ? "Lineup" : "Banca"}
+                            </Badge>
+                          </div>
+                          <p className="truncate text-caption text-muted-foreground">
+                            {[p.held_item, p.nature].filter(Boolean).join(" · ") || "Sin detalles"}
+                          </p>
+                        </div>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+
+            {swapOut && (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-warning-soft px-3 py-2.5 text-footnote">
+                <span className="flex items-center gap-1.5 text-foreground">
+                  <BookmarkPlus className="size-4 shrink-0 text-warning" aria-hidden />
+                  ¿Guardar el set actual de {swapOut.name} como preset?
+                </span>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  disabled={savedOutId === swapOut.pokemon_id || createPreset.isPending}
+                  onClick={() => void saveOutAsPreset(swapOut)}
+                >
+                  {savedOutId === swapOut.pokemon_id ? "Guardado" : "Guardar"}
+                </Button>
+              </div>
+            )}
+
+            {swapError && (
+              <p role="alert" className="rounded-xl bg-destructive/10 px-3 py-2 text-footnote text-destructive">
+                {swapError}
+              </p>
+            )}
+
+            <Button
+              size="lg"
+              disabled={!swapOut || swap.isPending}
+              onClick={() => void confirmSwapIn()}
+            >
+              {swap.isPending ? (
+                <><Loader2 className="animate-spin" /> Reemplazando…</>
+              ) : swapOut ? (
+                `Reemplazar a ${swapOut.name}`
+              ) : (
+                "Elige un pokémon para reemplazar"
+              )}
+            </Button>
+          </div>
+        )}
+      </ResponsiveSheet>
     </div>
   );
 }
@@ -148,6 +325,7 @@ function Register({ dex, maxSize }: { dex: DexEssentials; maxSize: number }) {
   const season = useActiveSeason();
   const bans = usePlayerBans();
   const presets = usePresets();
+  const drafts = useDrafts();
   const register = useRegisterTeam();
   const me = useMe();
   const { toast } = useToast();
@@ -181,6 +359,7 @@ function Register({ dex, maxSize }: { dex: DexEssentials; maxSize: number }) {
           key={key ?? "sin-borrador"}
           dex={dex} initial={[]} season={ruleSeason} banned={banned} maxSize={maxSize}
           presets={presets.data ?? []}
+          drafts={drafts.data ?? []}
           draftKey={key} onDirtyChange={setDirty}
           saveLabel="Registrar equipo"
           onSave={async (team) => {

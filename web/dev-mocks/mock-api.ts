@@ -15,24 +15,35 @@ type Data = Record<string, any>;
 /** `undefined` = 404. */
 type Handler = (d: Data, params: string[], query: URLSearchParams) => unknown;
 
+export interface MockLabSet {
+  species: string;
+  held_item?: string | null;
+  ability?: string | null;
+  nature?: string | null;
+  tera_type?: string | null;
+  moves: string[];
+  evs: Record<string, number>;
+  ivs: Record<string, number>;
+}
+
 export interface MockPreset {
   preset_id: number;
   name: string | null;
-  set: {
-    species: string;
-    held_item?: string | null;
-    ability?: string | null;
-    nature?: string | null;
-    tera_type?: string | null;
-    moves: string[];
-    evs: Record<string, number>;
-    ivs: Record<string, number>;
-  };
+  set: MockLabSet;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface MockDraft {
+  draft_id: number;
+  name: string;
+  team: MockLabSet[];
   created_at: string;
   updated_at: string;
 }
 
 const MAX_PRESETS = 200;
+const MAX_DRAFTS = 50;
 
 // Igual que _norm() en bats_core/api/routes/pokemon_stats.py: "Landorus-Therian" == "landorustherian"
 const norm = (name: string) => name.toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -210,10 +221,96 @@ export function createPresetStore(initial: MockPreset[] = []): PresetStore {
   };
 }
 
+function normalizeLabSet(raw: MockLabSet): MockLabSet {
+  return {
+    species: raw.species,
+    held_item: raw.held_item ?? null,
+    ability: raw.ability ?? null,
+    nature: raw.nature ?? null,
+    tera_type: raw.tera_type ?? null,
+    moves: Array.isArray(raw.moves) ? [...raw.moves] : [],
+    evs: raw.evs && typeof raw.evs === "object" ? { ...raw.evs } : {},
+    ivs: raw.ivs && typeof raw.ivs === "object" ? { ...raw.ivs } : {},
+  };
+}
+
+export interface DraftStore {
+  list: () => MockDraft[];
+  create: (body: unknown) => { status: number; body: unknown };
+  update: (id: number, body: unknown) => { status: number; body: unknown };
+  remove: (id: number) => { status: number; body?: unknown };
+}
+
+/** Almacén en memoria para `/api/teams/me/drafts` (se pierde al reiniciar Vite). */
+export function createDraftStore(initial: MockDraft[] = []): DraftStore {
+  const items: MockDraft[] = structuredClone(initial);
+  let nextId = Math.max(0, ...items.map((d) => d.draft_id)) + 1;
+
+  const sorted = () =>
+    [...items].sort((a, b) => b.updated_at.localeCompare(a.updated_at) || b.draft_id - a.draft_id);
+
+  const parseBody = (raw: unknown): { ok: true; name: string; team: MockLabSet[] } | { ok: false; detail: string } => {
+    if (!raw || typeof raw !== "object") return { ok: false, detail: "invalid_body" };
+    const rec = raw as { name?: unknown; team?: unknown };
+    const name = typeof rec.name === "string" ? rec.name.trim().slice(0, 60) : "";
+    if (!name) return { ok: false, detail: "invalid_name" };
+    if (!Array.isArray(rec.team) || rec.team.length > 6) return { ok: false, detail: "invalid_team" };
+    const team: MockLabSet[] = [];
+    for (const s of rec.team) {
+      if (!s || typeof s !== "object" || typeof (s as MockLabSet).species !== "string" || !(s as MockLabSet).species.trim()) {
+        return { ok: false, detail: "invalid_species" };
+      }
+      team.push(normalizeLabSet(s as MockLabSet));
+    }
+    return { ok: true, name, team };
+  };
+
+  return {
+    list: () => sorted(),
+    create: (raw) => {
+      if (items.length >= MAX_DRAFTS) return { status: 409, body: { detail: `draft_limit:${MAX_DRAFTS}` } };
+      const parsed = parseBody(raw);
+      if (!parsed.ok) return { status: 422, body: { detail: parsed.detail } };
+      const now = new Date().toISOString();
+      const created: MockDraft = {
+        draft_id: nextId++,
+        name: parsed.name,
+        team: parsed.team,
+        created_at: now,
+        updated_at: now,
+      };
+      items.push(created);
+      return { status: 201, body: structuredClone(created) };
+    },
+    update: (id, raw) => {
+      const idx = items.findIndex((d) => d.draft_id === id);
+      if (idx < 0) return { status: 404, body: { detail: "Boceto no encontrado." } };
+      const parsed = parseBody(raw);
+      if (!parsed.ok) return { status: 422, body: { detail: parsed.detail } };
+      const updated: MockDraft = {
+        ...items[idx],
+        name: parsed.name,
+        team: parsed.team,
+        updated_at: new Date().toISOString(),
+      };
+      items[idx] = updated;
+      return { status: 200, body: structuredClone(updated) };
+    },
+    remove: (id) => {
+      const idx = items.findIndex((d) => d.draft_id === id);
+      if (idx < 0) return { status: 404, body: { detail: "Boceto no encontrado." } };
+      items.splice(idx, 1);
+      return { status: 204 };
+    },
+  };
+}
+
 /** Middleware exportable para servir el mock en Vite y probarlo en unit tests. */
 export function createMockMiddleware(loadData: () => Data) {
-  let store: PresetStore | null = null;
-  const presets = () => (store ??= createPresetStore((loadData().presets as MockPreset[] | undefined) ?? []));
+  let presetStore: PresetStore | null = null;
+  let draftStore: DraftStore | null = null;
+  const presets = () => (presetStore ??= createPresetStore((loadData().presets as MockPreset[] | undefined) ?? []));
+  const drafts = () => (draftStore ??= createDraftStore((loadData().drafts as MockDraft[] | undefined) ?? []));
 
   return async (req: IncomingMessage, res: ServerResponse, next: () => void) => {
     const method = (req.method ?? "GET").toUpperCase();
@@ -246,6 +343,38 @@ export function createMockMiddleware(loadData: () => Data) {
       }
       if (method === "DELETE") {
         const out = presets().remove(id);
+        return json(res, out.body, out.status);
+      }
+      return next();
+    }
+
+    if (url.pathname === "/api/teams/me/drafts") {
+      if (method === "GET") return json(res, drafts().list());
+      if (method === "POST") {
+        let body: unknown;
+        try { body = await readJsonBody(req); }
+        catch { return json(res, { detail: "JSON inválido." }, 400); }
+        const out = drafts().create(body);
+        return json(res, out.body, out.status);
+      }
+      return next();
+    }
+
+    const draftMatch = url.pathname.match(/^\/api\/teams\/me\/drafts\/([^/]+)$/);
+    if (draftMatch) {
+      const id = Number(draftMatch[1]);
+      if (!Number.isInteger(id) || id <= 0) {
+        return json(res, { detail: "Boceto no encontrado." }, 404);
+      }
+      if (method === "PUT") {
+        let body: unknown;
+        try { body = await readJsonBody(req); }
+        catch { return json(res, { detail: "JSON inválido." }, 400); }
+        const out = drafts().update(id, body);
+        return json(res, out.body, out.status);
+      }
+      if (method === "DELETE") {
+        const out = drafts().remove(id);
         return json(res, out.body, out.status);
       }
       return next();

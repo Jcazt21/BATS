@@ -1,18 +1,38 @@
 import { readFileSync } from "node:fs";
-import type { ServerResponse } from "node:http";
+import type { IncomingMessage, ServerResponse } from "node:http";
 import type { Plugin } from "vite";
 
 /**
  * Solo desarrollo (`npm run dev:mock`): responde las rutas GET públicas (sesión, equipo, stats,
- * perfiles y Pokédex) con `dev-mocks/data.json` para ver la app sin Supabase ni API.
+ * perfiles y Pokédex) y el CRUD en memoria de presets (`/api/teams/me/presets`) con
+ * `dev-mocks/data.json` para ver la app sin Supabase ni API.
  * `season_id` se ignora: todas las temporadas muestran los mismos datos.
- * Lo que no esté en `rutas` (y cualquier POST/PUT/DELETE) sigue yendo al proxy.
+ * Lo que no esté contemplado aquí sigue yendo al proxy.
  */
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- forma libre del JSON de mocks
 type Data = Record<string, any>;
 /** `undefined` = 404. */
 type Handler = (d: Data, params: string[], query: URLSearchParams) => unknown;
+
+export interface MockPreset {
+  preset_id: number;
+  name: string | null;
+  set: {
+    species: string;
+    held_item?: string | null;
+    ability?: string | null;
+    nature?: string | null;
+    tera_type?: string | null;
+    moves: string[];
+    evs: Record<string, number>;
+    ivs: Record<string, number>;
+  };
+  created_at: string;
+  updated_at: string;
+}
+
+const MAX_PRESETS = 200;
 
 // Igual que _norm() en bats_core/api/routes/pokemon_stats.py: "Landorus-Therian" == "landorustherian"
 const norm = (name: string) => name.toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -98,26 +118,159 @@ const rutas: [RegExp, Handler][] = [
 
 function json(res: ServerResponse, body: unknown, status = 200) {
   res.statusCode = status;
+  if (status === 204) {
+    res.end();
+    return;
+  }
   res.setHeader("Content-Type", "application/json");
   res.end(JSON.stringify(body));
 }
 
+async function readJsonBody(req: IncomingMessage): Promise<unknown> {
+  const chunks: Buffer[] = [];
+  for await (const chunk of req) chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+  const raw = Buffer.concat(chunks).toString("utf8").trim();
+  return raw ? JSON.parse(raw) : {};
+}
+
+export interface PresetStore {
+  list: () => MockPreset[];
+  create: (body: unknown) => { status: number; body: unknown };
+  update: (id: number, body: unknown) => { status: number; body: unknown };
+  remove: (id: number) => { status: number; body?: unknown };
+}
+
+/** Almacén en memoria para `/api/teams/me/presets` (se pierde al reiniciar Vite). */
+export function createPresetStore(initial: MockPreset[] = []): PresetStore {
+  const items: MockPreset[] = structuredClone(initial);
+  let nextId = Math.max(0, ...items.map((p) => p.preset_id)) + 1;
+
+  const sorted = () =>
+    [...items].sort((a, b) => b.updated_at.localeCompare(a.updated_at) || b.preset_id - a.preset_id);
+
+  const parseBody = (raw: unknown): { name: string | null; set: MockPreset["set"] } | null => {
+    if (!raw || typeof raw !== "object") return null;
+    const rec = raw as { name?: unknown; set?: MockPreset["set"] };
+    if (!rec.set || typeof rec.set !== "object" || typeof rec.set.species !== "string" || !rec.set.species.trim()) {
+      return null;
+    }
+    const name = typeof rec.name === "string" && rec.name.trim() ? rec.name.trim().slice(0, 60) : null;
+    return {
+      name,
+      set: {
+        species: rec.set.species,
+        held_item: rec.set.held_item ?? null,
+        ability: rec.set.ability ?? null,
+        nature: rec.set.nature ?? null,
+        tera_type: rec.set.tera_type ?? null,
+        moves: Array.isArray(rec.set.moves) ? [...rec.set.moves] : [],
+        evs: rec.set.evs && typeof rec.set.evs === "object" ? { ...rec.set.evs } : {},
+        ivs: rec.set.ivs && typeof rec.set.ivs === "object" ? { ...rec.set.ivs } : {},
+      },
+    };
+  };
+
+  return {
+    list: () => sorted(),
+    create: (raw) => {
+      if (items.length >= MAX_PRESETS) return { status: 409, body: { detail: `preset_limit:${MAX_PRESETS}` } };
+      const parsed = parseBody(raw);
+      if (!parsed) return { status: 422, body: { detail: "invalid_species" } };
+      const now = new Date().toISOString();
+      const created: MockPreset = {
+        preset_id: nextId++,
+        name: parsed.name,
+        set: parsed.set,
+        created_at: now,
+        updated_at: now,
+      };
+      items.push(created);
+      return { status: 201, body: structuredClone(created) };
+    },
+    update: (id, raw) => {
+      const idx = items.findIndex((p) => p.preset_id === id);
+      if (idx < 0) return { status: 404, body: { detail: "Preset no encontrado." } };
+      const parsed = parseBody(raw);
+      if (!parsed) return { status: 422, body: { detail: "invalid_species" } };
+      const updated: MockPreset = {
+        ...items[idx],
+        name: parsed.name,
+        set: parsed.set,
+        updated_at: new Date().toISOString(),
+      };
+      items[idx] = updated;
+      return { status: 200, body: structuredClone(updated) };
+    },
+    remove: (id) => {
+      const idx = items.findIndex((p) => p.preset_id === id);
+      if (idx < 0) return { status: 404, body: { detail: "Preset no encontrado." } };
+      items.splice(idx, 1);
+      return { status: 204 };
+    },
+  };
+}
+
+/** Middleware exportable para servir el mock en Vite y probarlo en unit tests. */
+export function createMockMiddleware(loadData: () => Data) {
+  let store: PresetStore | null = null;
+  const presets = () => (store ??= createPresetStore((loadData().presets as MockPreset[] | undefined) ?? []));
+
+  return async (req: IncomingMessage, res: ServerResponse, next: () => void) => {
+    const method = (req.method ?? "GET").toUpperCase();
+    const url = new URL(req.url ?? "/", "http://mock");
+
+    if (url.pathname === "/api/teams/me/presets") {
+      if (method === "GET") return json(res, presets().list());
+      if (method === "POST") {
+        let body: unknown;
+        try { body = await readJsonBody(req); }
+        catch { return json(res, { detail: "JSON inválido." }, 400); }
+        const out = presets().create(body);
+        return json(res, out.body, out.status);
+      }
+      return next();
+    }
+
+    const presetMatch = url.pathname.match(/^\/api\/teams\/me\/presets\/([^/]+)$/);
+    if (presetMatch) {
+      const id = Number(presetMatch[1]);
+      if (!Number.isInteger(id) || id <= 0) {
+        return json(res, { detail: "Preset no encontrado." }, 404);
+      }
+      if (method === "PUT") {
+        let body: unknown;
+        try { body = await readJsonBody(req); }
+        catch { return json(res, { detail: "JSON inválido." }, 400); }
+        const out = presets().update(id, body);
+        return json(res, out.body, out.status);
+      }
+      if (method === "DELETE") {
+        const out = presets().remove(id);
+        return json(res, out.body, out.status);
+      }
+      return next();
+    }
+
+    if (method !== "GET") return next();
+    for (const [patron, handler] of rutas) {
+      const m = url.pathname.match(patron);
+      if (!m) continue;
+      const body = handler(loadData(), m.slice(1).map(decodeURIComponent), url.searchParams);
+      return body === undefined ? json(res, { detail: "No encontrado (mock)." }, 404) : json(res, body);
+    }
+    next();
+  };
+}
+
 export function mockApi(): Plugin {
   const data = (): Data => JSON.parse(readFileSync(new URL("./data.json", import.meta.url), "utf8"));
+  const middleware = createMockMiddleware(data);
   return {
     name: "bats-mock-api",
     apply: "serve",
     configureServer(server) {
       server.middlewares.use((req, res, next) => {
-        if (req.method !== "GET") return next();
-        const url = new URL(req.url ?? "/", "http://mock");
-        for (const [patron, handler] of rutas) {
-          const m = url.pathname.match(patron);
-          if (!m) continue;
-          const body = handler(data(), m.slice(1).map(decodeURIComponent), url.searchParams);
-          return body === undefined ? json(res, { detail: "No encontrado (mock)." }, 404) : json(res, body);
-        }
-        next();
+        void middleware(req, res, next);
       });
     },
   };

@@ -16,6 +16,8 @@ interface Props {
   maxSize: number;
   onImport: (mons: BuilderMon[], mode: ImportMode) => void;
   placeholder?: string;
+  /** Oculta el botón "Copiar equipo" cuando solo se usa para importar (p. ej. presets). */
+  hideCopy?: boolean;
 }
 
 /**
@@ -23,7 +25,7 @@ interface Props {
  * las especies se resuelven contra el snapshot local del dex (Task 10), no contra PokéAPI:
  * sin red, y con los mismos ids que usa config/formats.ts.
  */
-export function PasteIO({ dex, team, maxSize, onImport, placeholder }: Props) {
+export function PasteIO({ dex, team, maxSize, onImport, placeholder, hideCopy }: Props) {
   const [paste, setPaste] = useState("");
   const [error, setError] = useState<string | null>(null);
   // Paste ya validado que espera confirmación porque el equipo actual no está vacío.
@@ -113,9 +115,11 @@ export function PasteIO({ dex, team, maxSize, onImport, placeholder }: Props) {
         <Button variant="secondary" onClick={importPaste} disabled={!paste.trim()}>
           <Import /> Importar
         </Button>
-        <Button variant="secondary" onClick={() => void copy()} disabled={!team.length}>
-          <ClipboardCopy /> Copiar equipo
-        </Button>
+        {!hideCopy && (
+          <Button variant="secondary" onClick={() => void copy()} disabled={!team.length}>
+            <ClipboardCopy /> Copiar equipo
+          </Button>
+        )}
       </div>
       {pending && (
         <div role="group" aria-label="Confirmar importación" className="flex flex-col gap-2 rounded-2xl bg-muted p-3.5 text-footnote">

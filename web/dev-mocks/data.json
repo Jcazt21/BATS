@@ -2631,5 +2631,87 @@
       "username": "tono",
       "species": []
     }
-  }
+  },
+  "presets": [
+    {
+      "preset_id": 1,
+      "name": "Garchomp · Swords Dance",
+      "set": {
+        "species": "Garchomp",
+        "held_item": "Life Orb",
+        "ability": "Rough Skin",
+        "nature": "Jolly",
+        "tera_type": "Fire",
+        "moves": ["Swords Dance", "Earthquake", "Scale Shot", "Stone Edge"],
+        "evs": { "atk": 252, "spd": 4, "spe": 252 },
+        "ivs": {}
+      },
+      "created_at": "2026-12-01T12:00:00Z",
+      "updated_at": "2026-12-05T10:00:00Z"
+    },
+    {
+      "preset_id": 2,
+      "name": "Garchomp · Stealth Rock",
+      "set": {
+        "species": "Garchomp",
+        "held_item": "Rocky Helmet",
+        "ability": "Rough Skin",
+        "nature": "Impish",
+        "tera_type": "Steel",
+        "moves": ["Stealth Rock", "Earthquake", "Dragon Tail", "Spikes"],
+        "evs": { "hp": 252, "def": 252, "spd": 4 },
+        "ivs": {}
+      },
+      "created_at": "2026-12-01T12:10:00Z",
+      "updated_at": "2026-12-05T09:00:00Z"
+    },
+    {
+      "preset_id": 3,
+      "name": null,
+      "set": {
+        "species": "Dragapult",
+        "held_item": "Choice Specs",
+        "ability": "Infiltrator",
+        "nature": "Timid",
+        "tera_type": "Ghost",
+        "moves": ["Shadow Ball", "Draco Meteor", "Flamethrower", "U-turn"],
+        "evs": { "spa": 252, "spd": 4, "spe": 252 },
+        "ivs": {}
+      },
+      "created_at": "2026-12-02T14:00:00Z",
+      "updated_at": "2026-12-05T08:00:00Z"
+    },
+    {
+      "preset_id": 4,
+      "name": "Kingambit · Sweeper",
+      "set": {
+        "species": "Kingambit",
+        "held_item": "Leftovers",
+        "ability": "Supreme Overlord",
+        "nature": "Adamant",
+        "tera_type": "Dark",
+        "moves": ["Swords Dance", "Kowtow Cleave", "Sucker Punch", "Iron Head"],
+        "evs": { "hp": 236, "atk": 252, "spe": 20 },
+        "ivs": {}
+      },
+      "created_at": "2026-12-03T16:00:00Z",
+      "updated_at": "2026-12-04T20:00:00Z"
+    },
+    {
+      "preset_id": 5,
+      "name": "Rotom-Wash · Defensivo",
+      "set": {
+        "species": "Rotom-Wash",
+        "held_item": "Leftovers",
+        "ability": "Levitate",
+        "nature": "Bold",
+        "tera_type": "Steel",
+        "moves": ["Hydro Pump", "Volt Switch", "Will-O-Wisp", "Pain Split"],
+        "evs": { "hp": 252, "def": 252, "spd": 4 },
+        "ivs": {}
+      },
+      "created_at": "2026-12-03T18:00:00Z",
+      "updated_at": "2026-12-04T18:00:00Z"
+    }
+  ]
 }

@@ -30,6 +30,7 @@ export const keys = {
   roster: ["team", "me"] as const,
   rosterBans: ["team", "me", "banned"] as const,
   rotations: ["team", "me", "history"] as const,
+  presets: ["team", "me", "presets"] as const,
   blog: ["blog"] as const,
   blogPost: (slug: string) => ["blog", slug] as const,
   admin: {
@@ -163,6 +164,32 @@ export function useEditSet() {
   return useMutation({
     mutationFn: (v: { pokemonId: number; payload: api.PokemonPayload }) => api.editSet(v.pokemonId, v.payload),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["team"] }),
+  });
+}
+
+export function usePresets() {
+  const { session } = useSession();
+  return useQuery({ queryKey: keys.presets, queryFn: api.getPresets, enabled: !!session });
+}
+export function useCreatePreset() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: api.createPreset,
+    onSuccess: () => qc.invalidateQueries({ queryKey: keys.presets }),
+  });
+}
+export function useUpdatePreset() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { presetId: number; payload: api.PresetPayload }) => api.updatePreset(v.presetId, v.payload),
+    onSuccess: () => qc.invalidateQueries({ queryKey: keys.presets }),
+  });
+}
+export function useDeletePreset() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: api.deletePreset,
+    onSuccess: () => qc.invalidateQueries({ queryKey: keys.presets }),
   });
 }
 /** Snapshot del dex de Showdown (bats/tools/export_dex.js): estático, se cachea indefinidamente. */

@@ -26,6 +26,10 @@ vi.mock("@/lib/queries", () => ({
   useAddPokemon: () => ({}), useEditSet: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useRemovePokemon: () => ({ mutateAsync: st.remove, isPending: false }),
   useSwapPokemon: () => ({}), useRotationHistory: () => ({ isPending: false, data: { rotations: [] } }),
+  usePresets: () => ({ isPending: false, data: [] }),
+  useCreatePreset: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useUpdatePreset: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useDeletePreset: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
 vi.mock("@/components/builder/TeamBuilder", () => ({ TeamBuilder: () => <div /> }));
 // El editor real es enorme: basta con poder provocar un cambio.
@@ -34,7 +38,10 @@ vi.mock("@/components/builder/SetEditor", () => ({
     <button onClick={() => onChange({ ...mon, nature: "Jolly" })}>tocar set</button>
   ),
 }));
-vi.mock("@/lib/dex/useLearnset", () => ({ useLearnset: () => ({ learnset: {}, error: null }) }));
+vi.mock("@/lib/dex/useLearnset", () => ({
+  useLearnset: () => ({ learnset: {}, error: null }),
+  useLearnsets: () => ({ map: {}, pending: false, error: null, retry: () => {} }),
+}));
 vi.mock("@/lib/dex/validate", () => ({ checkSet: () => [], checkSetProblems: () => [] }));
 vi.mock("@/lib/card-image", async (orig) => ({ ...(await orig<object>()), renderCardImage: () => Promise.resolve(null) }));
 vi.mock("@/lib/sprite-overlay", async (orig) => ({ ...(await orig<object>()), resolveOverlaySprite: () => Promise.resolve(null) }));
@@ -106,7 +113,7 @@ describe("TeamPage · carga", () => {
 describe("TeamPage · pestañas y URL", () => {
   it("cambia entre Equipo oficial y Laboratorio sincronizando ?tab=lab en la URL", async () => {
     renderPage("/team?tab=lab");
-    expect(screen.getByText("Pronto: presets y bocetos de lineup")).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Presets" })).toBeInTheDocument();
     expect(screen.getByRole("radio", { name: "Laboratorio" })).toHaveAttribute("aria-checked", "true");
 
     await userEvent.click(screen.getByRole("radio", { name: "Equipo oficial" }));
@@ -115,7 +122,7 @@ describe("TeamPage · pestañas y URL", () => {
 
     await userEvent.click(screen.getByRole("radio", { name: "Laboratorio" }));
     expect(screen.getByTestId("location-search")).toHaveTextContent("?tab=lab");
-    expect(screen.getByText("Pronto: presets y bocetos de lineup")).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Presets" })).toBeInTheDocument();
   });
 });
 

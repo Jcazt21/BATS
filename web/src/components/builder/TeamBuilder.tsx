@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { X } from "lucide-react";
+import { Bookmark, X } from "lucide-react";
 import { SlotBoard, type Slot } from "@/components/team/SlotBoard";
+import { PresetPickerList } from "@/components/team/PresetPickerList";
+import { cloneLabSet } from "@/components/team/presetValidation";
 import { RulesBar } from "@/components/team/RulesBar";
 import { ActionBar } from "@/components/builder/ActionBar";
 import { TypeCoveragePanel } from "@/components/team/TypeCoveragePanel";
@@ -8,13 +10,14 @@ import { PasteIO, type ImportMode } from "@/components/builder/PasteIO";
 import { ResponsiveSheet } from "@/components/app/ResponsiveSheet";
 import { SetEditor } from "@/components/builder/SetEditor";
 import { SpeciesPicker } from "@/components/builder/SpeciesPicker";
+import type { Preset } from "@/lib/api";
 import { saveBlockerItems, type BlockerTarget } from "@/lib/dex/blockers";
 import { ruleStatus } from "@/lib/dex/ruleStatus";
 import { slotStatus } from "@/lib/dex/slotStatus";
 import { buildHints } from "@/lib/dex/hints";
 import { Button } from "@/components/ui/button";
 import type { DexEssentials, SpeciesFilters } from "@/lib/dex/snapshot";
-import { speciesById } from "@/lib/dex/snapshot";
+import { speciesById, toId } from "@/lib/dex/snapshot";
 import { useLearnset, useLearnsets } from "@/lib/dex/useLearnset";
 import { checkSetProblems, checkTeam, type BuilderMon, type RuleSeason } from "@/lib/dex/validate";
 import { computeTypeCoverage, coverageSummary } from "@/lib/dex/coverage";
@@ -46,6 +49,8 @@ interface Props {
   onDirtyChange?: (dirty: boolean) => void;
   /** Dentro de una hoja (agregar/reemplazar): la barra de reglas va en línea, no fija. */
   inline?: boolean;
+  /** Presets del jugador para poder agregar un pokémon copiando su set. */
+  presets?: Preset[];
 }
 
 const DRAFT_DEBOUNCE_MS = 500;
@@ -64,7 +69,7 @@ function withUid(mon: BuilderMon): TeamItem {
  * de acción (guardar, importar/copiar). `onSave` decide qué hace el llamador con el pool final
  * (registrar, agregar, reemplazar): TeamBuilder no conoce la API.
  */
-export function TeamBuilder({ dex, initial, context = NO_CONTEXT, season, banned, maxSize, onSave, saveLabel = "Guardar", draftKey, onDirtyChange, inline }: Props) {
+export function TeamBuilder({ dex, initial, context = NO_CONTEXT, season, banned, maxSize, onSave, saveLabel = "Guardar", draftKey, onDirtyChange, inline, presets }: Props) {
   // Cada pokémon lleva un uid estable para que React no mezcle tarjetas al quitar o reordenar.
   // El borrador solo se restaura en un registro nuevo (`initial` vacío).
   const [restored] = useState(() => (draftKey && initial.length === 0 ? loadDraft(draftKey) : null));
@@ -98,6 +103,7 @@ export function TeamBuilder({ dex, initial, context = NO_CONTEXT, season, banned
   // En móvil el editor vive en una hoja que se abre al tocar un slot.
   const [editorOpen, setEditorOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
+  const [presetOpen, setPresetOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -242,6 +248,20 @@ export function TeamBuilder({ dex, initial, context = NO_CONTEXT, season, banned
     }
   }
 
+  const usedSpeciesIds = useMemo(
+    () => new Set(combined.map((m) => speciesById(dex, m.species)?.id ?? toId(m.species))),
+    [combined, dex],
+  );
+
+  function addFromPreset(preset: Preset) {
+    if (team.length >= maxSize) return;
+    const sp = speciesById(dex, preset.set.species);
+    const copied = cloneLabSet(preset.set, sp?.name ?? preset.set.species);
+    setItems((cur) => [...cur, withUid(copied)]);
+    setSelected(team.length);
+    setPresetOpen(false);
+  }
+
   /** Lleva a la causa de un bloqueo: el slot (y su editor) o el buscador filtrado por la regla. */
   function jumpTo(target: BlockerTarget) {
     if (target.slot !== undefined) {
@@ -299,6 +319,20 @@ export function TeamBuilder({ dex, initial, context = NO_CONTEXT, season, banned
             onMove={moveSlot}
           />
 
+          {presets !== undefined && (
+            <div>
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                disabled={team.length >= maxSize}
+                onClick={() => setPresetOpen(true)}
+              >
+                <Bookmark /> Agregar desde preset
+              </Button>
+            </div>
+          )}
+
           {/* Escritorio: la cobertura queda bajo los slots; en móvil va dentro de la hoja de reglas. */}
           <div className="hidden md:block">
             <TypeCoveragePanel rows={coverage} empty={team.length === 0} />
@@ -333,6 +367,23 @@ export function TeamBuilder({ dex, initial, context = NO_CONTEXT, season, banned
       <ResponsiveSheet open={importOpen} onOpenChange={setImportOpen} title="Importar equipo" description="Pega un equipo en formato Showdown.">
         <PasteIO dex={dex} team={team} maxSize={maxSize} onImport={importMons} />
       </ResponsiveSheet>
+
+      {presets !== undefined && (
+        <ResponsiveSheet
+          open={presetOpen}
+          onOpenChange={setPresetOpen}
+          title="Agregar desde preset"
+          description="Elige un preset guardado; se copiará su set completo."
+        >
+          <PresetPickerList
+            presets={presets}
+            dex={dex}
+            banned={banned}
+            disabledSpeciesIds={usedSpeciesIds}
+            onSelect={addFromPreset}
+          />
+        </ResponsiveSheet>
+      )}
 
       {!wide && (
         <ResponsiveSheet

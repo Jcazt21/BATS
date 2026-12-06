@@ -9,7 +9,7 @@
     "season_id": 1,
     "season_name": "Temporada Dev",
     "type_of_month": "ice",
-    "max_team_size": 6,
+    "max_team_size": 8,
     "max_team_changes": 2,
     "restrictions": {}
   },
@@ -17,9 +17,9 @@
     "username": "jazar",
     "season_id": 1,
     "season_name": "Temporada Dev",
-    "rotations_used": 0,
-    "rotations_remaining": 2,
-    "max_team_size": 6,
+    "rotations_used": 1,
+    "rotations_remaining": 1,
+    "max_team_size": 8,
     "max_rotations": 2,
     "is_locked": false,
     "registered_at": "2026-11-01T12:00:00Z",
@@ -173,6 +173,54 @@
         "ivs": {},
         "added_at": "2026-11-01T12:00:00Z",
         "in_lineup": true
+      },
+      {
+        "pokemon_id": 7,
+        "name": "Landorus-Therian",
+        "types": "Ground / Flying",
+        "sprite_url": null,
+        "held_item": "Choice Scarf",
+        "ability": "Intimidate",
+        "nature": "Jolly",
+        "tera_type": null,
+        "moves": [
+          "Earthquake",
+          "U-turn",
+          "Stone Edge",
+          "Defog"
+        ],
+        "evs": {
+          "atk": 252,
+          "def": 4,
+          "spe": 252
+        },
+        "ivs": {},
+        "added_at": "2026-11-01T12:00:00Z",
+        "in_lineup": false
+      },
+      {
+        "pokemon_id": 8,
+        "name": "Garchomp",
+        "types": "Dragon / Ground",
+        "sprite_url": null,
+        "held_item": "Rocky Helmet",
+        "ability": "Rough Skin",
+        "nature": "Impish",
+        "tera_type": "Steel",
+        "moves": [
+          "Stealth Rock",
+          "Earthquake",
+          "Dragon Tail",
+          "Spikes"
+        ],
+        "evs": {
+          "hp": 252,
+          "def": 200,
+          "spe": 56
+        },
+        "ivs": {},
+        "added_at": "2026-11-01T12:00:00Z",
+        "in_lineup": false
       }
     ],
     "validation": {
@@ -2317,7 +2365,15 @@
   ],
   "rotation_history": {
     "max_rotations": 2,
-    "rotations": []
+    "rotations": [
+      {
+        "change_number": 1,
+        "changed_at": "2026-11-10T20:15:00Z",
+        "battle_id": "battle-pgl-dev-01",
+        "removed": ["Garchomp"],
+        "added": ["Tauros"]
+      }
+    ]
   },
   "ban_status": {
     "total_authorized": 5,
@@ -2575,5 +2631,293 @@
       "username": "tono",
       "species": []
     }
-  }
+  },
+  "presets": [
+    {
+      "preset_id": 1,
+      "name": "Garchomp · Swords Dance",
+      "set": {
+        "species": "Garchomp",
+        "held_item": "Life Orb",
+        "ability": "Rough Skin",
+        "nature": "Jolly",
+        "tera_type": "Fire",
+        "moves": ["Swords Dance", "Earthquake", "Scale Shot", "Stone Edge"],
+        "evs": { "atk": 252, "spd": 4, "spe": 252 },
+        "ivs": {}
+      },
+      "created_at": "2026-12-01T12:00:00Z",
+      "updated_at": "2026-12-05T10:00:00Z"
+    },
+    {
+      "preset_id": 2,
+      "name": "Garchomp · Stealth Rock",
+      "set": {
+        "species": "Garchomp",
+        "held_item": "Rocky Helmet",
+        "ability": "Rough Skin",
+        "nature": "Impish",
+        "tera_type": "Steel",
+        "moves": ["Stealth Rock", "Earthquake", "Dragon Tail", "Spikes"],
+        "evs": { "hp": 252, "def": 252, "spd": 4 },
+        "ivs": {}
+      },
+      "created_at": "2026-12-01T12:10:00Z",
+      "updated_at": "2026-12-05T09:00:00Z"
+    },
+    {
+      "preset_id": 3,
+      "name": null,
+      "set": {
+        "species": "Dragapult",
+        "held_item": "Choice Specs",
+        "ability": "Infiltrator",
+        "nature": "Timid",
+        "tera_type": "Ghost",
+        "moves": ["Shadow Ball", "Draco Meteor", "Flamethrower", "U-turn"],
+        "evs": { "spa": 252, "spd": 4, "spe": 252 },
+        "ivs": {}
+      },
+      "created_at": "2026-12-02T14:00:00Z",
+      "updated_at": "2026-12-05T08:00:00Z"
+    },
+    {
+      "preset_id": 4,
+      "name": "Kingambit · Sweeper",
+      "set": {
+        "species": "Kingambit",
+        "held_item": "Leftovers",
+        "ability": "Supreme Overlord",
+        "nature": "Adamant",
+        "tera_type": "Dark",
+        "moves": ["Swords Dance", "Kowtow Cleave", "Sucker Punch", "Iron Head"],
+        "evs": { "hp": 236, "atk": 252, "spe": 20 },
+        "ivs": {}
+      },
+      "created_at": "2026-12-03T16:00:00Z",
+      "updated_at": "2026-12-04T20:00:00Z"
+    },
+    {
+      "preset_id": 5,
+      "name": "Rotom-Wash · Defensivo",
+      "set": {
+        "species": "Rotom-Wash",
+        "held_item": "Leftovers",
+        "ability": "Levitate",
+        "nature": "Bold",
+        "tera_type": "Steel",
+        "moves": ["Hydro Pump", "Volt Switch", "Will-O-Wisp", "Pain Split"],
+        "evs": { "hp": 252, "def": 252, "spd": 4 },
+        "ivs": {}
+      },
+      "created_at": "2026-12-03T18:00:00Z",
+      "updated_at": "2026-12-04T18:00:00Z"
+    }
+  ],
+  "drafts": [
+    {
+      "draft_id": 1,
+      "name": "Lineup actual",
+      "team": [
+        {
+          "species": "Scizor-Mega",
+          "held_item": "Scizorite",
+          "ability": "Technician",
+          "nature": "Adamant",
+          "tera_type": null,
+          "moves": ["Swords Dance", "U-turn", "Bullet Punch", "Roost"],
+          "evs": { "hp": 240, "atk": 252, "spe": 16 },
+          "ivs": {}
+        },
+        {
+          "species": "Kyurem-Black",
+          "held_item": "Icium Z",
+          "ability": "Teravolt",
+          "nature": "Hasty",
+          "tera_type": null,
+          "moves": ["Freeze Shock", "Ice Beam", "Fusion Bolt", "Hone Claws"],
+          "evs": { "atk": 252, "spd": 4, "spe": 252 },
+          "ivs": {}
+        },
+        {
+          "species": "Tapu Fini",
+          "held_item": "Leftovers",
+          "ability": "Misty Surge",
+          "nature": "Bold",
+          "tera_type": null,
+          "moves": ["Moonblast", "Surf", "Defog", "Taunt"],
+          "evs": { "hp": 252, "def": 252, "spd": 4 },
+          "ivs": { "atk": 0 }
+        },
+        {
+          "species": "Weavile",
+          "held_item": "Choice Band",
+          "ability": "Pressure",
+          "nature": "Jolly",
+          "tera_type": null,
+          "moves": ["Knock Off", "Pursuit", "Icicle Crash", "Beat Up"],
+          "evs": { "atk": 252, "spd": 4, "spe": 252 },
+          "ivs": {}
+        },
+        {
+          "species": "Heatran",
+          "held_item": "Leftovers",
+          "ability": "Flash Fire",
+          "nature": "Timid",
+          "tera_type": null,
+          "moves": ["Stealth Rock", "Lava Plume", "Earth Power", "Taunt"],
+          "evs": { "spa": 252, "spd": 4, "spe": 252 },
+          "ivs": { "atk": 0 }
+        },
+        {
+          "species": "Tauros",
+          "held_item": "Eviolite",
+          "ability": "Intimidate",
+          "nature": "Adamant",
+          "tera_type": "Fire",
+          "moves": ["Assurance", "Attract", "Bide", "Blizzard"],
+          "evs": { "hp": 252, "atk": 252, "def": 4 },
+          "ivs": {}
+        }
+      ],
+      "created_at": "2026-12-01T12:00:00Z",
+      "updated_at": "2026-12-05T11:00:00Z"
+    },
+    {
+      "draft_id": 2,
+      "name": "Probar con Dragapult",
+      "team": [
+        {
+          "species": "Scizor-Mega",
+          "held_item": "Scizorite",
+          "ability": "Technician",
+          "nature": "Adamant",
+          "tera_type": null,
+          "moves": ["Swords Dance", "U-turn", "Bullet Punch", "Roost"],
+          "evs": { "hp": 240, "atk": 252, "spe": 16 },
+          "ivs": {}
+        },
+        {
+          "species": "Kyurem-Black",
+          "held_item": "Icium Z",
+          "ability": "Teravolt",
+          "nature": "Hasty",
+          "tera_type": null,
+          "moves": ["Freeze Shock", "Ice Beam", "Fusion Bolt", "Hone Claws"],
+          "evs": { "atk": 252, "spd": 4, "spe": 252 },
+          "ivs": {}
+        },
+        {
+          "species": "Tapu Fini",
+          "held_item": "Leftovers",
+          "ability": "Misty Surge",
+          "nature": "Bold",
+          "tera_type": null,
+          "moves": ["Moonblast", "Surf", "Defog", "Taunt"],
+          "evs": { "hp": 252, "def": 252, "spd": 4 },
+          "ivs": { "atk": 0 }
+        },
+        {
+          "species": "Heatran",
+          "held_item": "Leftovers",
+          "ability": "Flash Fire",
+          "nature": "Timid",
+          "tera_type": null,
+          "moves": ["Stealth Rock", "Lava Plume", "Earth Power", "Taunt"],
+          "evs": { "spa": 252, "spd": 4, "spe": 252 },
+          "ivs": { "atk": 0 }
+        },
+        {
+          "species": "Dragapult",
+          "held_item": "Choice Specs",
+          "ability": "Infiltrator",
+          "nature": "Timid",
+          "tera_type": "Ghost",
+          "moves": ["Shadow Ball", "Draco Meteor", "Flamethrower", "U-turn"],
+          "evs": { "spa": 252, "spd": 4, "spe": 252 },
+          "ivs": {}
+        },
+        {
+          "species": "Rotom-Wash",
+          "held_item": "Leftovers",
+          "ability": "Levitate",
+          "nature": "Bold",
+          "tera_type": "Steel",
+          "moves": ["Hydro Pump", "Volt Switch", "Will-O-Wisp", "Pain Split"],
+          "evs": { "hp": 252, "def": 252, "spd": 4 },
+          "ivs": {}
+        }
+      ],
+      "created_at": "2026-12-03T10:00:00Z",
+      "updated_at": "2026-12-05T10:00:00Z"
+    },
+    {
+      "draft_id": 3,
+      "name": "Sin tipo Ice",
+      "team": [
+        {
+          "species": "Scizor-Mega",
+          "held_item": "Scizorite",
+          "ability": "Technician",
+          "nature": "Adamant",
+          "tera_type": null,
+          "moves": ["Swords Dance", "U-turn", "Bullet Punch", "Roost"],
+          "evs": { "hp": 240, "atk": 252, "spe": 16 },
+          "ivs": {}
+        },
+        {
+          "species": "Tapu Fini",
+          "held_item": "Leftovers",
+          "ability": "Misty Surge",
+          "nature": "Bold",
+          "tera_type": null,
+          "moves": ["Moonblast", "Surf", "Defog", "Taunt"],
+          "evs": { "hp": 252, "def": 252, "spd": 4 },
+          "ivs": { "atk": 0 }
+        },
+        {
+          "species": "Heatran",
+          "held_item": "Leftovers",
+          "ability": "Flash Fire",
+          "nature": "Timid",
+          "tera_type": null,
+          "moves": ["Stealth Rock", "Lava Plume", "Earth Power", "Taunt"],
+          "evs": { "spa": 252, "spd": 4, "spe": 252 },
+          "ivs": { "atk": 0 }
+        },
+        {
+          "species": "Tauros",
+          "held_item": "Eviolite",
+          "ability": "Intimidate",
+          "nature": "Adamant",
+          "tera_type": "Fire",
+          "moves": ["Assurance", "Attract", "Bide", "Blizzard"],
+          "evs": { "hp": 252, "atk": 252, "def": 4 },
+          "ivs": {}
+        },
+        {
+          "species": "Landorus-Therian",
+          "held_item": "Choice Scarf",
+          "ability": "Intimidate",
+          "nature": "Jolly",
+          "tera_type": null,
+          "moves": ["Earthquake", "U-turn", "Stone Edge", "Defog"],
+          "evs": { "atk": 252, "def": 4, "spe": 252 },
+          "ivs": {}
+        },
+        {
+          "species": "Garchomp",
+          "held_item": "Rocky Helmet",
+          "ability": "Rough Skin",
+          "nature": "Impish",
+          "tera_type": "Steel",
+          "moves": ["Stealth Rock", "Earthquake", "Dragon Tail", "Spikes"],
+          "evs": { "hp": 252, "def": 200, "spe": 56 },
+          "ivs": {}
+        }
+      ],
+      "created_at": "2026-12-04T12:00:00Z",
+      "updated_at": "2026-12-05T09:00:00Z"
+    }
+  ]
 }

@@ -16,7 +16,7 @@ from ..paths import ENV_FILE
 
 load_dotenv(ENV_FILE)
 
-from .routes import ban, admin, stats, seasons, etl_cleaner, leaguesettings, teams, ingest, rules, players, player_pokedex, pokemon_stats, me, dex, blog, sprites, trainers  # noqa: E402
+from .routes import ban, admin, stats, seasons, etl_cleaner, leaguesettings, teams, ingest, rules, players, player_pokedex, pokemon_stats, me, dex, blog, sprites, trainers, team_lab  # noqa: E402
 
 logger = logging.getLogger(__name__)
 
@@ -44,6 +44,7 @@ app.include_router(stats.router)
 app.include_router(seasons.router)
 app.include_router(etl_cleaner.router)
 app.include_router(leaguesettings.router)
+app.include_router(team_lab.router)
 app.include_router(teams.router)
 app.include_router(ingest.router)
 app.include_router(rules.router)

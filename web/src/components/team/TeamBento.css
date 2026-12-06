@@ -1,0 +1,35 @@
+/* Halo radial del tipo principal para las tarjetas de Mi equipo (sin colores sueltos). */
+.team-bento-mon {
+  background-image: radial-gradient(
+    120% 85% at 50% 0%,
+    color-mix(in oklch, var(--cell-type, var(--primary)) 24%, transparent),
+    transparent 68%
+  );
+  transition: opacity var(--duration-base) var(--ease-out);
+}
+
+/* La casilla ocupa toda la tarjeta: el botón abarca todo el contenido sin relleno extra. */
+.team-bento-cell .magic-bento__content {
+  padding: 0;
+}
+
+/* Banca: superficie más apagada hasta pasar el cursor o enfocar. */
+.magic-bento__card.team-bento-bench {
+  background: color-mix(in oklch, var(--muted) 35%, var(--card));
+}
+
+.team-bento-bench .team-bento-mon {
+  opacity: 0.72;
+}
+
+.team-bento-bench .team-bento-mon:hover,
+.team-bento-bench .team-bento-mon:focus-visible {
+  opacity: 1;
+}
+
+/* Brillo ambiental para la tarjeta de rotaciones disponibles usando el acento del mes. */
+.team-rotations-tile {
+  box-shadow:
+    inset 0 0 0 1px color-mix(in oklch, var(--primary) 26%, transparent),
+    0 0 24px -8px color-mix(in oklch, var(--primary) 36%, transparent);
+}

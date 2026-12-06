@@ -4,7 +4,7 @@ BATS API — Modelos Pydantic de los request bodies.
 Antes cada router traía los suyos declarados inline, mezclados con los endpoints.
 """
 from datetime import date
-from typing import Any, List, Optional
+from typing import Annotated, Any, List, Optional
 
 from pydantic import BaseModel, Field
 
@@ -50,6 +50,34 @@ class SwapRequest(BaseModel):
 class ValidateRequest(BaseModel):
     pokemon: list[PokemonEntry]
     lineup:  bool = False      # True: son los (hasta 6) que se llevan a batalla; aplica los límites del dex
+
+
+# ── Laboratorio de equipos (bats_core/api/routes/team_lab.py) ─────────────────
+
+_STATS = r"^(hp|atk|def|spa|spd|spe)$"
+
+
+class LabSet(BaseModel):
+    """Forma de un set guardado (la de BuilderMon en el frontend). Solo se valida la
+    forma: las reglas de la temporada activa las avisa el cliente."""
+    species:   str                       = Field(min_length=1, max_length=80)
+    held_item: Optional[str]             = Field(None, max_length=60)
+    ability:   Optional[str]             = Field(None, max_length=60)
+    nature:    Optional[str]             = Field(None, max_length=30)
+    tera_type: Optional[str]             = Field(None, max_length=30)
+    moves:     List[Annotated[str, Field(min_length=1, max_length=60)]] = Field(default_factory=list, max_length=4)
+    evs:       dict[Annotated[str, Field(pattern=_STATS)], Annotated[int, Field(ge=0, le=252)]] = Field(default_factory=dict)
+    ivs:       dict[Annotated[str, Field(pattern=_STATS)], Annotated[int, Field(ge=0, le=31)]]  = Field(default_factory=dict)
+
+
+class PresetRequest(BaseModel):
+    name: Optional[str] = Field(None, max_length=60)
+    set:  LabSet
+
+
+class DraftRequest(BaseModel):
+    name: str          = Field(min_length=1, max_length=60)
+    team: List[LabSet] = Field(default_factory=list, max_length=6)
 
 
 # ── Bans (bats_core/api/routes/ban.py) ─────────────────────────────────────────

@@ -110,8 +110,14 @@ def _rename_username_cascade(db, old: str, new: str) -> dict:
     if old_l != new_l:
         pokedex_n = _merge_pokedex(db, old_l, new_l)
 
+    # Laboratorio (v17): presets y bocetos no tienen clave única por jugador, se mueven tal cual.
+    presets_n = len(db.fetchall(
+        "UPDATE tournament.team_presets SET username = %s WHERE username = %s RETURNING 1", (new_l, old_l)))
+    drafts_n = len(db.fetchall(
+        "UPDATE tournament.team_drafts SET username = %s WHERE username = %s RETURNING 1", (new_l, old_l)))
+
     return {"roster": roster_n, "bans": bans_n, "whitelist": whitelist_n, "participation": participation_n,
-            "pokedex": pokedex_n}
+            "pokedex": pokedex_n, "presets": presets_n, "drafts": drafts_n}
 
 
 def _merge_pokedex(db, old_l: str, new_l: str) -> int:

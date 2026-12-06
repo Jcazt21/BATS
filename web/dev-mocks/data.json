@@ -9,7 +9,7 @@
     "season_id": 1,
     "season_name": "Temporada Dev",
     "type_of_month": "ice",
-    "max_team_size": 6,
+    "max_team_size": 8,
     "max_team_changes": 2,
     "restrictions": {}
   },
@@ -17,9 +17,9 @@
     "username": "jazar",
     "season_id": 1,
     "season_name": "Temporada Dev",
-    "rotations_used": 0,
-    "rotations_remaining": 2,
-    "max_team_size": 6,
+    "rotations_used": 1,
+    "rotations_remaining": 1,
+    "max_team_size": 8,
     "max_rotations": 2,
     "is_locked": false,
     "registered_at": "2026-11-01T12:00:00Z",
@@ -173,6 +173,54 @@
         "ivs": {},
         "added_at": "2026-11-01T12:00:00Z",
         "in_lineup": true
+      },
+      {
+        "pokemon_id": 7,
+        "name": "Landorus-Therian",
+        "types": "Ground / Flying",
+        "sprite_url": null,
+        "held_item": "Choice Scarf",
+        "ability": "Intimidate",
+        "nature": "Jolly",
+        "tera_type": null,
+        "moves": [
+          "Earthquake",
+          "U-turn",
+          "Stone Edge",
+          "Defog"
+        ],
+        "evs": {
+          "atk": 252,
+          "def": 4,
+          "spe": 252
+        },
+        "ivs": {},
+        "added_at": "2026-11-01T12:00:00Z",
+        "in_lineup": false
+      },
+      {
+        "pokemon_id": 8,
+        "name": "Garchomp",
+        "types": "Dragon / Ground",
+        "sprite_url": null,
+        "held_item": "Rocky Helmet",
+        "ability": "Rough Skin",
+        "nature": "Impish",
+        "tera_type": "Steel",
+        "moves": [
+          "Stealth Rock",
+          "Earthquake",
+          "Dragon Tail",
+          "Spikes"
+        ],
+        "evs": {
+          "hp": 252,
+          "def": 200,
+          "spe": 56
+        },
+        "ivs": {},
+        "added_at": "2026-11-01T12:00:00Z",
+        "in_lineup": false
       }
     ],
     "validation": {
@@ -2317,7 +2365,15 @@
   ],
   "rotation_history": {
     "max_rotations": 2,
-    "rotations": []
+    "rotations": [
+      {
+        "change_number": 1,
+        "changed_at": "2026-11-10T20:15:00Z",
+        "battle_id": "battle-pgl-dev-01",
+        "removed": ["Garchomp"],
+        "added": ["Tauros"]
+      }
+    ]
   },
   "ban_status": {
     "total_authorized": 5,

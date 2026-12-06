@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
-import { AnimatePresence } from "motion/react";
-import { ClipboardCopy, Loader2, Lock, Plus } from "lucide-react";
+import { useSearchParams } from "react-router-dom";
+import { ClipboardCopy, FlaskConical, Loader2, Lock, Plus } from "lucide-react";
 import { PageHeader } from "@/components/app/PageHeader";
 import { Group, GroupRow } from "@/components/app/Group";
-import { Meter } from "@/components/app/Meter";
 import { ResponsiveSheet } from "@/components/app/ResponsiveSheet";
 import { Reveal } from "@/components/app/Reveal";
+import { SegmentedControl } from "@/components/app/SegmentedControl";
 import { EmptyState, ErrorState } from "@/components/app/States";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -15,10 +15,10 @@ import {
   AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { SignInCard } from "@/components/SignInCard";
-import { MonActions } from "@/components/team/MonActions";
-import { MonCard } from "@/components/team/MonCard";
+import { PokemonDetailSheet } from "@/components/team/PokemonDetailSheet";
 import { RotationRules } from "@/components/team/RotationRules";
 import { RuleErrors } from "@/components/team/RuleErrors";
+import { TeamBento } from "@/components/team/TeamBento";
 import { TeamSummary } from "@/components/team/TeamSummary";
 import { SetEditor } from "@/components/builder/SetEditor";
 import { TeamBuilder } from "@/components/builder/TeamBuilder";
@@ -28,6 +28,7 @@ import { speciesById } from "@/lib/dex/snapshot";
 import { useLearnset } from "@/lib/dex/useLearnset";
 import { checkSetProblems, type BuilderMon, type RuleSeason } from "@/lib/dex/validate";
 import { ApiError } from "@/lib/http";
+import { WIDE_ROW } from "@/lib/layout";
 import { teamErrorMessage } from "@/lib/dex/ruleMessages";
 import {
   useActiveSeason, useAddPokemon, useDexEssentials, useEditSet, useMe, usePlayerBans, useRegisterTeam, useRemovePokemon,
@@ -38,6 +39,8 @@ import { useSession } from "@/lib/session";
 import { toPaste } from "@/lib/showdown";
 import { useToast } from "@/lib/toast";
 import { fmtDateShort } from "@/lib/format";
+
+type TeamTab = "official" | "lab";
 
 function toBuilderMon(p: RosterPokemon): BuilderMon {
   return {
@@ -63,14 +66,33 @@ export function TeamPage() {
   const season = useActiveSeason();
   const roster = useRoster();
   const dex = useDexEssentials();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const tab: TeamTab = searchParams.get("tab") === "lab" ? "lab" : "official";
   const closed = !!season.data?.restrictions?.registration_closed;
+
+  function setTab(next: TeamTab) {
+    setSearchParams((cur) => {
+      const params = new URLSearchParams(cur);
+      if (next === "lab") params.set("tab", "lab");
+      else params.delete("tab");
+      return params;
+    }, { replace: true });
+  }
 
   let body;
   // Nunca en blanco: mientras se resuelve sesión, dex o equipo hay un esqueleto del tamaño de la lista.
-  const cargando = loading || (!!session && (dex.isPending || (!dex.isError && roster.isPending)));
+  const cargando = loading || (tab === "official" && !!session && (dex.isPending || (!dex.isError && roster.isPending)));
   if (cargando) body = <Group loading loadingRows={4} />;
   else if (!session) {
     body = <div className="flex justify-center"><SignInCard title="Tu equipo" description="Inicia sesión con el correo con el que te registró el admin." /></div>;
+  } else if (tab === "lab") {
+    body = (
+      <EmptyState
+        icon={<FlaskConical strokeWidth={1.25} />}
+        title="Laboratorio"
+        description="Pronto: presets y bocetos de lineup"
+      />
+    );
   } else if (dex.isError) {
     body = <ErrorState error={dex.error} onRetry={() => dex.refetch()} />;
   } else if (roster.isError) {
@@ -86,13 +108,26 @@ export function TeamPage() {
   }
 
   return (
-    <div className="flex flex-col gap-8">
+    <div className={`flex flex-col gap-8 ${WIDE_ROW}`}>
       <PageHeader
         eyebrow={season.data ? `${season.data.season_name} · hasta ${season.data.max_team_size} pokémon` : undefined}
         title="Mi equipo"
         subtitle="Registra tu pool, comprueba las reglas en vivo y consulta tus rotaciones."
       />
-      {cargando ? body : <Reveal>{body}</Reveal>}
+      {!loading && !!session && (
+        <div>
+          <SegmentedControl
+            value={tab}
+            onChange={setTab}
+            label="Secciones de Mi equipo"
+            options={[
+              { value: "official", label: "Equipo oficial" },
+              { value: "lab", label: "Laboratorio" },
+            ]}
+          />
+        </div>
+      )}
+      {cargando ? body : <Reveal key={tab}>{body}</Reveal>}
     </div>
   );
 }
@@ -158,10 +193,12 @@ function RosterView({ closed, dex }: { closed: boolean; dex: DexEssentials }) {
   const add = useAddPokemon();
   const me = useMe();
   const { toast } = useToast();
+
   // Borradores de agregar/reemplazar: clave con contexto, para que descartar la hoja sin querer no pierda trabajo.
   const baseKey = season.data && me.data ? draftKey(season.data.season_id, me.data.username) : undefined;
   const addKey = baseKey && `${baseKey}:add`;
   const swapKey = (id: number) => baseKey && `${baseKey}:swap:${id}`;
+  const [selectedId, setSelectedId] = useState<number | null>(null);
   const [removing, setRemoving] = useState<RosterPokemon | null>(null);
   const [swapping, setSwapping] = useState<RosterPokemon | null>(null);
   const [editing, setEditing] = useState<RosterPokemon | null>(null);
@@ -179,12 +216,17 @@ function RosterView({ closed, dex }: { closed: boolean; dex: DexEssentials }) {
   const guardClose = (dirty: boolean, close: () => void) => { if (dirty) setDiscard(() => close); else close(); };
 
   const r = roster.data!;
+  const selected = useMemo(
+    () => (selectedId !== null ? r.pool.find((p) => p.pokemon_id === selectedId) ?? null : null),
+    [r.pool, selectedId],
+  );
   const banned = useMemo(() => new Set((bans.data ?? []).map((b) => b.name.toLowerCase())), [bans.data]);
   const room = r.max_team_size - r.pool.length;
   const ruleSeason: RuleSeason = useMemo(() => ({
     type_of_month: season.data?.type_of_month, max_team_size: r.max_team_size, restrictions: season.data?.restrictions ?? {},
   }), [season.data, r.max_team_size]);
   const contextWithout = (id?: number): BuilderMon[] => r.pool.filter((p) => p.pokemon_id !== id).map(toBuilderMon);
+  const rotations = history.data?.rotations ?? [];
 
   async function copy(mons: RosterPokemon[] = r.pool) {
     const paste = mons.map((p) => toPaste(p)).join("\n\n");
@@ -195,17 +237,6 @@ function RosterView({ closed, dex }: { closed: boolean; dex: DexEssentials }) {
 
   return (
     <div className="flex flex-col gap-8">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2">
-          {closed && <Badge variant="warning"><Lock /> Registro cerrado</Badge>}
-          <Badge variant="secondary">{r.pool.length}/{r.max_team_size} pokémon</Badge>
-        </div>
-        <div className="flex gap-2">
-          <Button variant="secondary" size="sm" onClick={() => void copy()}><ClipboardCopy /> Copiar equipo</Button>
-          {!closed && room > 0 && <Button size="sm" onClick={() => setAdding(true)}><Plus /> Agregar</Button>}
-        </div>
-      </div>
-
       <TeamSummary mons={r.pool} validation={r.validation} />
 
       {r.validation.state === "errors" && (
@@ -217,38 +248,74 @@ function RosterView({ closed, dex }: { closed: boolean; dex: DexEssentials }) {
           }} />
       )}
 
-      <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" aria-label="Pokémon de tu equipo">
-        <AnimatePresence initial={false}>
-        {r.pool.map((p) => (
-          <MonCard key={p.pokemon_id} mon={p} banned={banned.has(p.name.toLowerCase())}
-            badge={p.in_lineup ? <Badge variant="info">En el lineup</Badge> : undefined}
-            actions={!closed && (
-              <MonActions name={p.name} onEdit={() => setEditing(p)} onCopy={() => void copy([p])}
-                onSwap={() => setSwapping(p)} onRemove={() => setRemoving(p)} />
-            )} />
-        ))}
-        </AnimatePresence>
-      </ul>
+      <section aria-label="Pool del equipo" className="flex flex-col gap-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-2">
+          <div className="flex flex-wrap items-baseline gap-2.5">
+            <h2 className="text-title3">Pool</h2>
+            <span className="font-card-mono text-subhead text-muted-foreground tabular">
+              {r.pool.length}/{r.max_team_size}
+            </span>
+            {closed && <Badge variant="warning"><Lock /> Registro cerrado</Badge>}
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="secondary" size="sm" onClick={() => void copy()}><ClipboardCopy /> Copiar equipo</Button>
+            {!closed && room > 0 && <Button size="sm" onClick={() => setAdding(true)}><Plus /> Agregar</Button>}
+          </div>
+        </div>
+
+        <TeamBento
+          roster={r}
+          dex={dex}
+          banned={banned}
+          onSelect={(p) => setSelectedId(p.pokemon_id)}
+        />
+      </section>
 
       <div className="grid gap-8 lg:grid-cols-2">
-        <section className="flex flex-col gap-3 rounded-2xl bg-card p-5 shadow-sm ring-1 ring-border">
-          <h2 className="text-headline">Rotaciones</h2>
-          <RotationRules maxRotations={r.max_rotations} />
-          <Meter label="Rotaciones usadas" value={r.rotations_used} max={Math.max(1, r.max_rotations)} tone={r.rotations_remaining === 0 ? "destructive" : "primary"} />
-          <p className="tabular text-subhead"><strong>{r.rotations_remaining}</strong> de {r.max_rotations} disponibles</p>
+        <section aria-label="Reglas de rotación" className="flex flex-col gap-3">
+          <h2 className="flex items-baseline gap-2 border-b border-border pb-2 text-title3">
+            Rotaciones
+            <span className="font-card-mono text-subhead text-muted-foreground tabular">
+              {r.rotations_remaining}/{r.max_rotations}
+            </span>
+          </h2>
+          <div className="rounded-2xl bg-card p-5 shadow-sm ring-1 ring-border">
+            <RotationRules maxRotations={r.max_rotations} />
+          </div>
         </section>
 
-        <Group title="Historial de rotaciones">
-          {history.isPending ? <div className="p-4"><Skeleton className="h-16" /></div> :
-            !history.data?.rotations.length ? <EmptyState title="Aún no has rotado" description="Tu lineup inicial se fija con tu primera batalla." /> :
-            history.data.rotations.map((rot) => (
-              <GroupRow key={rot.change_number}
-                title={`Rotación ${rot.change_number}`}
-                subtitle={<>{rot.removed.length > 0 && <>sale {rot.removed.join(", ")}</>}{rot.removed.length > 0 && rot.added.length > 0 && " · "}{rot.added.length > 0 && <>entra {rot.added.join(", ")}</>}</>}
-                trailing={<span className="text-caption text-muted-foreground">{fmtDateShort(rot.changed_at)}</span>} />
-            ))}
-        </Group>
+        <section aria-label="Historial de rotaciones" className="flex flex-col gap-3">
+          <h2 className="flex items-baseline gap-2 border-b border-border pb-2 text-title3">
+            Historial de rotaciones
+            <span className="font-card-mono text-subhead text-muted-foreground tabular">
+              {rotations.length}
+            </span>
+          </h2>
+          <Group>
+            {history.isPending ? <div className="p-4"><Skeleton className="h-16" /></div> :
+              !rotations.length ? <EmptyState title="Aún no has rotado" description="Tu lineup inicial se fija con tu primera batalla." /> :
+              rotations.map((rot) => (
+                <GroupRow key={rot.change_number}
+                  title={`Rotación ${rot.change_number}`}
+                  subtitle={<>{rot.removed.length > 0 && <>sale {rot.removed.join(", ")}</>}{rot.removed.length > 0 && rot.added.length > 0 && " · "}{rot.added.length > 0 && <>entra {rot.added.join(", ")}</>}</>}
+                  trailing={<span className="font-card-mono text-caption text-muted-foreground tabular">{fmtDateShort(rot.changed_at)}</span>} />
+              ))}
+          </Group>
+        </section>
       </div>
+
+      {/* Ficha del pokémon */}
+      <PokemonDetailSheet
+        pokemon={selected}
+        dex={dex}
+        banned={selected ? banned.has(selected.name.toLowerCase()) : false}
+        closed={closed}
+        onClose={() => setSelectedId(null)}
+        onEdit={(p) => setEditing(p)}
+        onCopy={(p) => void copy([p])}
+        onSwap={(p) => setSwapping(p)}
+        onRemove={(p) => setRemoving(p)}
+      />
 
       {/* Quitar */}
       <AlertDialog open={!!removing} onOpenChange={(o) => !o && setRemoving(null)}>

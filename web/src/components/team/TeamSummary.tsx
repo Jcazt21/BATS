@@ -24,9 +24,14 @@ export function TeamSummary({ mons, validation, loading }: {
       {mons.length === 0 ? (
         <span className="text-footnote text-muted-foreground">Sin pokémon todavía</span>
       ) : (
-        <ul aria-label="Tipos del equipo" className="flex flex-wrap gap-1">
-          {tipos.map((t) => <li key={t}><TypeBadge type={t} /></li>)}
-        </ul>
+        <>
+          <ul aria-label="Tipos del equipo" className="flex flex-wrap gap-1">
+            {tipos.map((t) => <li key={t}><TypeBadge type={t} /></li>)}
+          </ul>
+          <span className="ml-auto font-card-mono text-caption text-muted-foreground tabular">
+            {tipos.length}/18 tipos
+          </span>
+        </>
       )}
     </section>
   );

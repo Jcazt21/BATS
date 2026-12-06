@@ -244,7 +244,7 @@ export function SetEditor({ mon, dex, onChange, problems = [] }: Props) {
           })}
         </div>
         {learnsetError && (
-          <div role="alert" className="mt-1 flex items-center justify-between gap-2 rounded-xl bg-destructive/10 px-3 py-2 text-caption text-destructive">
+          <div role="alert" className="mt-1 flex items-center justify-between gap-2 rounded-2xl bg-destructive-soft px-3 py-2 text-caption text-destructive">
             <span>No se pudieron cargar los movimientos</span>
             <Button type="button" variant="secondary" size="xs" onClick={retryLearnset}>
               Reintentar
@@ -256,7 +256,7 @@ export function SetEditor({ mon, dex, onChange, problems = [] }: Props) {
 
       <SectionTitle>Entrenamiento</SectionTitle>
       <EVEditor evs={mon.evs} ivs={mon.ivs} onChange={({ evs, ivs }) => patch({ evs, ivs })}>
-      <div aria-label="Resumen de stats" className="grid grid-cols-3 gap-2 rounded-xl border border-border bg-muted/30 p-3 text-caption sm:grid-cols-6">
+      <div aria-label="Resumen de stats" className="grid grid-cols-3 gap-2 rounded-2xl bg-card p-3 text-caption shadow-sm ring-1 ring-border sm:grid-cols-6">
         {stats.map((s) => (
           <div
             key={s.id}
@@ -268,7 +268,7 @@ export function SetEditor({ mon, dex, onChange, problems = [] }: Props) {
               {s.boost === 1 && " ↑"}
               {s.boost === -1 && " ↓"}
             </span>
-            <span className="font-medium text-foreground tabular">{s.value}</span>
+            <span className="font-card-mono text-subhead font-medium text-foreground tabular">{s.value}</span>
           </div>
         ))}
       </div>
@@ -288,7 +288,7 @@ function Field({ label, children, as: Tag = "label" }: { label: string; children
 }
 
 function SectionTitle({ children }: { children: ReactNode }) {
-  return <h3 className="border-b border-separator pb-1 text-footnote font-medium uppercase tracking-wide text-muted-foreground">{children}</h3>;
+  return <h3 className="border-b border-separator pb-1.5 text-subhead font-semibold text-foreground">{children}</h3>;
 }
 
 function ErrorList({ items }: { items: string[] }) {
